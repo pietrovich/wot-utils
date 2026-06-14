@@ -9,12 +9,14 @@ export interface BakeOptions {
   fresh?: boolean;
   prune?: boolean;
   tidy?: boolean;
+  limit?: string;
 }
 
 export function resolveBakeOptions(options: BakeOptions) {
   const srcDir = options.atlasDir ?? join(options.out, '.atlases');
   const clean = options.clean ?? options.fresh;
   const prune = options.prune ?? options.tidy;
+  const limit = options.limit !== undefined ? parseInt(options.limit, 10) : undefined;
 
   return {
     srcDir,
@@ -24,6 +26,7 @@ export function resolveBakeOptions(options: BakeOptions) {
     cleanAtlasDir: !options.atlasDir,
     clean,
     prune,
+    limit,
   };
 }
 
@@ -36,5 +39,6 @@ export function bakeSubcommand(name: string, description: string): Command {
     .option('--clean', 'wipe build artefacts before starting')
     .option('--fresh', 'alias for --clean')
     .option('--prune', 'remove intermediate build directory after completion')
-    .option('--tidy', 'alias for --prune');
+    .option('--tidy', 'alias for --prune')
+    .option('--limit [n]', 'render only the first N icons and stop (default N: 10)', '10');
 }
