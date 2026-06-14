@@ -20,6 +20,7 @@ export interface PipelineOptions {
   cleanAtlasDir?: boolean;
   gameDir?: string;
   prune?: boolean;
+  limit?: number;
 }
 
 const REQUIRED_SRC_FILES = ATLAS_NAMES.flatMap((name) => [ `${ name }.dds`, `${ name }.xml` ]);
@@ -139,12 +140,14 @@ export async function renderIcons(
   builder: IconBuilder,
   buildDir: string,
   vehiclesCount: number,
+  limit?: number,
 ): Promise<void> {
   const iconsDir = join(buildDir, 'icons');
   const existing = await readdir(iconsDir).catch(() => []);
   const pngCount = existing.filter((e) => e.endsWith('.png')).length;
+  const targetCount = limit !== undefined ? Math.min(limit, vehiclesCount) : vehiclesCount;
 
-  if (pngCount >= vehiclesCount) {
+  if (pngCount >= targetCount) {
     console.log(`skipping icons render — ${ iconsDir } already has ${ pngCount } icons`);
 
     return;
@@ -152,7 +155,7 @@ export async function renderIcons(
 
   console.log('generating icons');
   await mkdir(iconsDir, { recursive: true });
-  const vehicles = await app.getVehicles();
+  const vehicles = (await app.getVehicles()).slice(0, targetCount);
   const bakers = Array.from({ length: RENDER_CONCURRENCY }, () => builder.createBaker(app));
   let idx = 0;
 
@@ -240,7 +243,7 @@ export async function pogsPipeline(
   builder: IconBuilder,
   options: PipelineOptions,
 ): Promise<void> {
-  const { srcDir, outDir, buildDir, clean, cleanAtlasDir, gameDir, prune } = options;
+  const { srcDir, outDir, buildDir, clean, cleanAtlasDir, gameDir, prune, limit } = options;
 
   if (clean) {
     await cleanBuild(outDir);
@@ -254,7 +257,7 @@ export async function pogsPipeline(
   await decodeDds(srcDir);
   await extractAtlases(srcDir, buildDir, atlasManager);
   const { vehiclesCount } = await warmCache(app);
-  await renderIcons(app, builder, buildDir, vehiclesCount);
+  await renderIcons(app, builder, buildDir, vehiclesCount, limit);
   await overlayIcons(buildDir);
   await replaceSuffixed(buildDir);
   await packAtlases(outDir, buildDir, atlasManager);
