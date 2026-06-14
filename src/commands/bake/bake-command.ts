@@ -1,5 +1,5 @@
 import { join } from 'node:path';
-import { Command } from 'commander';
+import { Command, Option } from 'commander';
 
 export interface BakeOptions {
   out: string;
@@ -40,5 +40,5 @@ export function bakeSubcommand(name: string, description: string): Command {
     .option('--fresh', 'alias for --clean')
     .option('--prune', 'remove intermediate build directory after completion')
     .option('--tidy', 'alias for --prune')
-    .option('--limit [n]', 'render only the first N icons and stop (default N: 10)', '10');
+    .addOption(new Option('--limit [n]', 'render only the first N icons and stop (default N: 10)').preset('10'));
 }
