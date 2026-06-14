@@ -1,3 +1,5 @@
+// noinspection HtmlDeprecatedTag,XmlDeprecatedElement
+
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { Command } from 'commander';
@@ -6,14 +8,16 @@ import type { Vehicle } from '~/types.js';
 import type { WGData } from '~/lib/WGData.js';
 import type { ImageBaker } from '~/lib/icons/ImageBaker.js';
 import type { IconBuilder } from '~/lib/icons/pogs/icon-builder.js';
-import { PogsClear } from '~/lib/icons/pogs/PogsClear.js';
-import { PogsColor } from '~/lib/icons/pogs/PogsColor.js';
+import { PogsClearSimpleV1 } from '~/lib/icons/pogs/PogsClearSimpleV1.js';
 import { PogsClearV1 } from '~/lib/icons/pogs/PogsClearV1.js';
-import { PogsClearV2 } from '~/lib/icons/pogs/PogsClearV2.js';
+import { PogsClearSimpleV2 } from '~/lib/icons/pogs/PogsClearSimpleV2.js';
 import { PogsColorV1 } from '~/lib/icons/pogs/PogsColorV1.js';
 import { PogsColorV2 } from '~/lib/icons/pogs/PogsColorV2.js';
+import { PogsColorSimpleV1 } from "~/lib/icons/pogs/PogsColorSimpleV1.js";
+import { PogsColorSimpleV2 } from "~/lib/icons/pogs/PogsColorSimpleV2.js";
+import { PogsClearV2 } from "~/lib/icons/pogs/PogsClearV2.js";
 
-type Options = { color?: boolean; clear?: boolean; to?: string; create?: boolean; all?: boolean; bg?: string; preRenderedBg?: string };
+type Options = { color?: boolean; clear?: boolean; to?: string; create?: boolean; all?: boolean; bg?: string; preRenderedBg?: string; simple?: boolean };
 
 const CONCURRENCY = 5;
 
@@ -24,12 +28,14 @@ async function renderOneToFile(vehicle: Vehicle, baker: ImageBaker, outDir: stri
 }
 
 export function iconRenderCommand(app: WGData): Command {
+  // noinspection OverlyComplexFunctionJS,FunctionTooLongJS
   return new Command('render')
     .description('Render a vehicle icon with its short name label composited over a type background')
     .argument('[query]', 'tank_id (number), tag, or short_name')
     .option('--all', 'render all vehicles')
     .option('--color', 'use color variant (default)')
     .option('--clear', 'use clear variant (no color background)')
+    .option('--simple', 'use simple icon variant (no extra-data)')
     .option('--bg <version>', 'use pre-rendered background at given version')
     .option('--pre-rendered-bg <version>', 'alias for --bg')
     .option('--to <dir>', 'output directory (default: current working directory)')
@@ -52,20 +58,29 @@ export function iconRenderCommand(app: WGData): Command {
           mkdirSync(outDir, { recursive: true });
         }
 
-        const bgVersion = options.bg ?? options.preRenderedBg ?? (options.clear ? 'v2' : undefined);
         let builder: IconBuilder;
 
         const useColor = !options.clear;
+        const useSimple = options.simple;
+        let bgVersion = options.bg ?? options.preRenderedBg ?? 'v1';
 
-        if (bgVersion !== undefined) {
-          const version = parseInt(bgVersion.replace(/\D+/g, ''), 10);
-          if (version === 1) {
+        if (options.clear) {
+          bgVersion = 'v2';
+        }
+
+        const version = parseInt(bgVersion.replace(/\D+/g, ''), 10);
+        if (version === 1) {
+          if (useSimple) {
+            builder = useColor ? new PogsColorSimpleV1() : new PogsClearSimpleV1();
+          } else {
             builder = useColor ? new PogsColorV1() : new PogsClearV1();
+          }
+        } else {
+          if (useSimple) {
+            builder = useColor ? new PogsColorSimpleV2() : new PogsClearSimpleV2();
           } else {
             builder = useColor ? new PogsColorV2() : new PogsClearV2();
           }
-        } else {
-          builder = useColor ? new PogsColor() : new PogsClear();
         }
 
         const vehicles: Vehicle[] = options.all
