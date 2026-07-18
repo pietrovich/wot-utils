@@ -36,13 +36,14 @@ async function downloadIcon(url: string, dest: string): Promise<void> {
 }
 
 export class WGData {
-  private readonly appId: string;
+  private readonly appIdPool: string[];
   private readonly limitOutput: number = 10000;
   private readonly iconsBaseDir: string;
   private vehicles: VehiclesData | null = null;
+  private requestCounter = 0;
 
   constructor() {
-    this.appId = getAppId();
+    this.appIdPool = getAppId();
     this.limitOutput = process.env.LIMIT_OUTPUT ? Number(process.env.LIMIT_OUTPUT) : 3;
     const rawCacheDir = process.env.WG_CACHE_DIR ?? '.data/wg/cache';
     const cacheDir = isAbsolute(rawCacheDir)
@@ -52,6 +53,16 @@ export class WGData {
     for (const size of Object.keys(IMAGE_KEY) as VehicleIconSize[]) {
       mkdirSync(join(this.iconsBaseDir, size), { recursive: true });
     }
+  }
+
+  get appId(): string {
+    this.requestCounter++;
+    const ix = this.requestCounter % this.appIdPool.length;
+    const id = this.appIdPool[ix];
+
+    logger.debug({ix, id}, 'appId to be used with next request');
+
+    return id;
   }
 
   async getVehicles(): Promise<Vehicle[]> {
@@ -329,6 +340,38 @@ export class WGData {
 
   async purgeCache(): Promise<void> {
     await purgeCacheLib();
+  }
+
+  async warmCache(batchSize = 1, delay = 60): Promise<{ vehiclesCount: number; profilesCount: number }> {
+    console.log('warm up vehicle data cache');
+    const vehicles = await this.getVehicles();
+    console.log(`  ${vehicles.length} vehicles`);
+
+    console.log('warm up vehicle profile cache');
+    let profilesCount = 0;
+    for (let i = 0; i < vehicles.length; i += batchSize) {
+      const batch = vehicles.slice(i, i + batchSize);
+
+      await Promise.all(
+        batch.map(async (v) => {
+          try {
+            await this.getStatsForBestConfig(v.tank_id);
+            profilesCount++;
+            logger.info(`profile for ${v.tank_id} fetched`);
+          } catch (e) {
+            logger.error(e);
+            // skip vehicles with no profile
+            await new Promise((r) => setTimeout(r, delay * 1000));
+          }
+        }),
+      );
+
+      logger.info(`profiles processed: ${profilesCount}`);
+    }
+
+    console.log(`  ${profilesCount} profiles`);
+
+    return { vehiclesCount: vehicles.length, profilesCount };
   }
 
   async findVehicle(query: number | string): Promise<Vehicle> {
