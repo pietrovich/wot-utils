@@ -10,7 +10,6 @@ import { extractIconAtlases } from '~/lib/utils/game-resources.js';
 
 const ATLAS_NAMES = [ 'battleAtlas', 'vehicleMarkerAtlas' ] as const;
 const RENDER_CONCURRENCY = 5;
-const STATS_BATCH_SIZE = 5;
 
 export interface PipelineOptions {
   srcDir: string;
@@ -104,29 +103,7 @@ export async function extractAtlases(
 }
 
 export async function warmCache(app: WGData): Promise<{ vehiclesCount: number; profilesCount: number }> {
-  console.log('warm up vehicle data cache');
-  const vehicles = await app.getVehicles();
-  console.log(`  ${ vehicles.length } vehicles`);
-
-  console.log('warm up vehicle profile cache');
-  let profilesCount = 0;
-  for (let i = 0; i < vehicles.length; i += STATS_BATCH_SIZE) {
-    const batch = vehicles.slice(i, i + STATS_BATCH_SIZE);
-    await Promise.all(
-      batch.map(async (v) => {
-        try {
-          await app.getStatsForBestConfig(v.tank_id);
-          profilesCount++;
-        } catch {
-          // skip vehicles with no profile
-        }
-      }),
-    );
-  }
-
-  console.log(`  ${ profilesCount } profiles`);
-
-  return { vehiclesCount: vehicles.length, profilesCount };
+  return app.warmCache();
 }
 
 async function renderOneToFile(vehicle: Vehicle, baker: ImageBaker, outDir: string): Promise<void> {

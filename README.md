@@ -18,7 +18,8 @@ npm install -g @pietrovich/wot-utils
 cp .env.example .env  # add your WG_APP_ID
 ```
 
-Get a free application ID at [developers.wargaming.net](https://developers.wargaming.net/).
+Get a free application ID at [developers.wargaming.net](https://developers.wargaming.net/). `WG_APP_ID` accepts a
+comma-separated list of IDs — requests are round-robined across them to spread load across multiple quotas.
 
 > **Node.js ≥ 24** recommended. May work with older versions
 
@@ -55,11 +56,15 @@ pie-wot icon render <query>       # render a vehicle icon (use --simple for simp
 pie-wot font render [font] [text] # render text as PNG using a pixel font
 
 pie-wot cache purge               # clear the local WG API response cache
+pie-wot cache warm                # pre-fetch vehicle + profile data into the cache
 
 pie-wot bake <script>             # run a bundled build script (see below)
 ```
 
 Vehicle commands accept `--app-id <id>` (overrides `WG_APP_ID`) and `--no-cache`.
+
+`cache warm` accepts `--batch-size <n>` (vehicles fetched per batch, default `1`) and `--delay <seconds>`
+(pause after a failed request, default `60`).
 
 ### bake
 

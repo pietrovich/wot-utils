@@ -22,6 +22,7 @@ import { WGData } from '~/lib/WGData.js';
 import { listVehiclesCommand } from '~/commands/vehicle/list.js';
 import { exportCommand } from '~/commands/vehicle/export.js';
 import { cachePurgeCommand } from '~/commands/cache/purge.js';
+import { cacheWarmCommand } from '~/commands/cache/warm.js';
 import { bestConfigCommand } from '~/commands/vehicle/best-config.js';
 import { vehicleStatsCommand } from '~/commands/vehicle/stats.js';
 import { charsCommand } from '~/commands/vehicle/chars.js';
@@ -73,6 +74,7 @@ font.addCommand(renderCommand());
 
 const cache = new Command('cache').description('API response cache');
 cache.addCommand(cachePurgeCommand(wgData));
+cache.addCommand(cacheWarmCommand(wgData));
 
 const dds = new Command('dds').description('DDS texture tools');
 dds.addCommand(ddsDecodeCommand());
