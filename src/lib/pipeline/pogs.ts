@@ -232,7 +232,7 @@ export async function packAtlases(
 }
 
 export async function copyContour(outDir: string, buildDir: string): Promise<void> {
-  const contourDir = join(outDir, 'res_mods', 'version', 'gui', 'flash', 'maps', 'icons', 'vehicle', 'contour');
+  const contourDir = join(outDir, 'res_mods', 'version', 'gui', 'maps', 'icons', 'vehicle', 'contour');
   await mkdir(contourDir, { recursive: true });
   await copyPngs(join(buildDir, 'icons'), contourDir);
 }
