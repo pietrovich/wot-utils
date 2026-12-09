@@ -242,13 +242,6 @@ export class WGData {
     const config = this.getBestConfig(vehicle);
     const profileId = this.configToProfileId(config);
 
-    const endpoint = 'encyclopedia/vehicleprofile';
-    const params = {
-      application_id: this.appId,
-      tank_id: String(vehicle.tank_id),
-      profile_id: profileId,
-    };
-
     const cacheKey = `vehicle-${String(vehicle.tank_id).padStart(5, '0')}-profile-${profileId}`;
 
     const cached = await getCached<unknown>(cacheKey);
@@ -259,6 +252,12 @@ export class WGData {
     }
 
     logger.debug({ tank_id: vehicle.tank_id, profileId }, 'profile: fetching from API');
+    const endpoint = 'encyclopedia/vehicleprofile';
+    const params = {
+      application_id: this.appId,
+      tank_id: String(vehicle.tank_id),
+      profile_id: profileId,
+    };
     const url = new URL(`https://api.worldoftanks.eu/wot/${endpoint}/`);
     for (const [k, v] of Object.entries(params)) {
       url.searchParams.set(k, v);
