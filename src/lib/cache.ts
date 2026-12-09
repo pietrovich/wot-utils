@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 
@@ -11,12 +10,12 @@ function getCacheDir(): string {
   return resolve(process.env.PIE_WOT_CWD ?? process.cwd(), dir);
 }
 
-function cacheKey(prefix: string, endpoint: string, params: Record<string, string>): string {
-  const sorted = Object.entries(params).sort(([a], [b]) => a.localeCompare(b));
-  const input = `${endpoint}:${JSON.stringify(sorted)}`;
-  const hash = createHash('sha256').update(input).digest('hex').slice(0, 16);
+function cacheFile(key: string): string {
+  if (key === '') {
+    throw new Error('Cache key must not be empty');
+  }
 
-  return `${prefix}-${hash}`;
+  return join(getCacheDir(), `${key.replace(/[^A-Za-z0-9._-]/g, '_')}.json`);
 }
 
 interface CacheEntry<T> {
@@ -24,14 +23,9 @@ interface CacheEntry<T> {
   data: T;
 }
 
-export async function getCached<T>(
-  prefix: string,
-  endpoint: string,
-  params: Record<string, string> = {},
-): Promise<T | null> {
-  const file = join(getCacheDir(), `${cacheKey(prefix, endpoint, params)}.json`);
+export async function getCached<T>(key: string): Promise<T | null> {
   try {
-    const raw = await readFile(file, 'utf-8');
+    const raw = await readFile(cacheFile(key), 'utf-8');
 
     return (JSON.parse(raw) as CacheEntry<T>).data;
   } catch {
@@ -39,15 +33,9 @@ export async function getCached<T>(
   }
 }
 
-export async function setCached<T>(
-  prefix: string,
-  endpoint: string,
-  params: Record<string, string>,
-  data: T,
-): Promise<void> {
-  const dir = getCacheDir();
-  await mkdir(dir, { recursive: true });
-  const file = join(dir, `${cacheKey(prefix, endpoint, params)}.json`);
+export async function setCached<T>(key: string, data: T): Promise<void> {
+  await mkdir(getCacheDir(), { recursive: true });
+  const file = cacheFile(key);
   const entry: CacheEntry<T> = { fetchedAt: new Date().toISOString(), data };
   await writeFile(file, JSON.stringify(entry, null, 2));
 }

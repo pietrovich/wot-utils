@@ -67,8 +67,7 @@ export class WGData {
 
   async getVehicles(): Promise<Vehicle[]> {
     if (!this.vehicles) {
-      const endpoint = 'encyclopedia/vehicles';
-      const cached = await getCached<VehiclesData>('list-vehicles', endpoint);
+      const cached = await getCached<VehiclesData>('list-vehicles');
 
       if (cached) {
         this.vehicles = cached;
@@ -80,26 +79,24 @@ export class WGData {
       logger.debug('vehicles: fetching from API');
       this.vehicles = await this.fetchVehicles();
 
-      await setCached('list-vehicles', endpoint, {}, this.vehicles);
+      await setCached('list-vehicles', this.vehicles);
     }
 
     return Object.values(this.vehicles);
   }
 
   async exportVehicles({ output, useCache = true }: { output?: string; useCache?: boolean } = {}): Promise<void> {
-    const endpoint = 'encyclopedia/vehicles';
-    const params = { application_id: this.appId };
     const outputPath = output ?? `wg-export-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
 
     let data: VehiclesData | null = null;
     if (useCache) {
-      data = await getCached<VehiclesData>('export', endpoint, params);
+      data = await getCached<VehiclesData>('export-vehicles');
     }
 
     if (!data) {
       data = await this.fetchVehicles();
       if (useCache) {
-        await setCached('export', endpoint, params, data);
+        await setCached('export-vehicles', data);
       }
     }
 
@@ -252,9 +249,9 @@ export class WGData {
       profile_id: profileId,
     };
 
-    const cacheFilePrefix = `vehicle-${String(vehicle.tank_id).padStart(5, '0')}-profile`;
+    const cacheKey = `vehicle-${String(vehicle.tank_id).padStart(5, '0')}-profile-${profileId}`;
 
-    const cached = await getCached<unknown>(cacheFilePrefix, endpoint, params);
+    const cached = await getCached<unknown>(cacheKey);
     if (cached) {
       logger.debug({ tank_id: vehicle.tank_id, profileId }, 'profile: cache hit');
 
@@ -290,7 +287,7 @@ export class WGData {
 
 
     const data = json.data!;
-    await setCached(cacheFilePrefix, endpoint, params, data);
+    await setCached(cacheKey, data);
 
     return data;
   }
