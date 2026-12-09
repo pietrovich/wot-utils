@@ -1,4 +1,4 @@
-import sharp from 'sharp';
+import sharp, { type Sharp } from 'sharp';
 import type { Vehicle } from '~/types.js';
 import type { LayerFactory, LayerRenderResult } from '~/lib/icons/layer-factory.js';
 import { logger } from "~/lib/logger.js";
@@ -8,19 +8,19 @@ let counter = 0;
 export class ImageBaker {
   readonly #box: { width: number; height: number };
   readonly #layers: LayerFactory[];
-  readonly #finalizer: ((s: sharp.Sharp) => sharp.Sharp) | undefined;
+  readonly #finalizer: ((s: Sharp) => Sharp) | undefined;
 
   constructor(
     box: { width: number; height: number },
     layers: LayerFactory[],
-    finalizer?: (s: sharp.Sharp) => sharp.Sharp,
+    finalizer?: (s: Sharp) => Sharp,
   ) {
     this.#box = box;
     this.#layers = layers;
     this.#finalizer = finalizer;
   }
 
-  async bake(vehicle: Vehicle): Promise<sharp.Sharp> {
+  async bake(vehicle: Vehicle): Promise<Sharp> {
     counter++;
     logger.debug(`baking ${vehicle.short_name} (id:${vehicle.tank_id}) icon (job:${counter})...`);
 

@@ -1,4 +1,4 @@
-import type sharp from 'sharp';
+import type { OverlayOptions } from 'sharp';
 import type { Vehicle } from '~/types.js';
 
 export type LayerMeta = {
@@ -9,6 +9,6 @@ export type LayerMeta = {
   text?: string | number;
 };
 
-export type LayerRenderResult = sharp.OverlayOptions & { meta: LayerMeta };
+export type LayerRenderResult = OverlayOptions & { meta: LayerMeta };
 
 export type LayerFactory = (box: { width: number; height: number }, prev: LayerRenderResult | null, vehicle: Vehicle) => Promise<LayerRenderResult | null>;
