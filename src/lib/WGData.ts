@@ -2,7 +2,8 @@ import { mkdirSync } from 'node:fs';
 import { writeFile, access } from 'node:fs/promises';
 import { isAbsolute, join, basename, resolve } from 'node:path';
 import sharp from 'sharp';
-import { getAppId } from '~/lib/config.js';
+import { getAppId, getRequestIntervalMs } from '~/lib/config.js';
+import { RequestThrottle } from '~/lib/RequestThrottle.js';
 import { WGApiError } from '~/lib/api.js';
 import { logger } from '~/lib/logger.js';
 import { getCached, setCached, purgeCache as purgeCacheLib } from '~/lib/cache.js';
@@ -41,6 +42,7 @@ export class WGData {
   private readonly iconsBaseDir: string;
   private vehicles: VehiclesData | null = null;
   private requestCounter = 0;
+  private readonly throttle = new RequestThrottle(getRequestIntervalMs());
 
   constructor() {
     this.appIdPool = getAppId();
@@ -263,6 +265,7 @@ export class WGData {
       url.searchParams.set(k, v);
     }
 
+    await this.throttle.wait();
     const response = await fetch(url.toString());
     const json = (await response.json()) as WGApiResponse<unknown>;
 
@@ -407,6 +410,7 @@ export class WGData {
     // url.searchParams.set('fields', fields);
 
     const tmp = `${url.toString()}&fields=${fields}`;
+    await this.throttle.wait();
     const response = await fetch(tmp);
     const json = (await response.json()) as WGApiResponse<VehiclesData>;
 
