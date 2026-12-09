@@ -16,6 +16,10 @@ const IMAGE_KEY: Record<VehicleIconSize, keyof Vehicle['images']> = {
   xs: 'contour_icon', // derived from medium — cropped locally, not fetched from WG
 };
 
+const RATE_LIMIT_ERROR = 'REQUEST_LIMIT_EXCEEDED';
+const RATE_LIMIT_MAX_RETRIES = 3;
+const RATE_LIMIT_BACKOFF_MS = 2000;
+
 async function fileExists(path: string): Promise<boolean> {
   try {
     await access(path);
@@ -254,28 +258,6 @@ export class WGData {
     }
 
     logger.debug({ tank_id: vehicle.tank_id, profileId }, 'profile: fetching from API');
-    const endpoint = 'encyclopedia/vehicleprofile';
-    const params = {
-      application_id: this.appId,
-      tank_id: String(vehicle.tank_id),
-      profile_id: profileId,
-    };
-    const url = new URL(`https://api.worldoftanks.eu/wot/${endpoint}/`);
-    for (const [k, v] of Object.entries(params)) {
-      url.searchParams.set(k, v);
-    }
-
-    await this.throttle.wait();
-    const response = await fetch(url.toString());
-    const json = (await response.json()) as WGApiResponse<unknown>;
-
-    if (json.status === 'error') {
-      const err = json.error!;
-
-      logger.warn({ params }, 'failed to find profile');
-
-      throw new WGApiError(err.field, err.code, err.message);
-    }
     // IS-3-II
     //
 
@@ -287,8 +269,7 @@ export class WGData {
     // 583 = radio (+)
     // 323 = turret (-)
 
-
-    const data = json.data!;
+    const data = await this.fetchProfileWithRetry(vehicle.tank_id, profileId);
     await setCached(cacheKey, data);
 
     return data;
@@ -392,6 +373,58 @@ export class WGData {
     logger.debug({ tank_id: vehicle.tank_id, tag: vehicle.tag }, 'vehicle found');
 
     return vehicle;
+  }
+
+  private async fetchProfile(tankId: number, profileId: string): Promise<unknown> {
+    const endpoint = 'encyclopedia/vehicleprofile';
+    const params = {
+      application_id: this.appId,
+      tank_id: String(tankId),
+      profile_id: profileId,
+    };
+    const url = new URL(`https://api.worldoftanks.eu/wot/${endpoint}/`);
+    for (const [k, v] of Object.entries(params)) {
+      url.searchParams.set(k, v);
+    }
+
+    await this.throttle.wait();
+    const response = await fetch(url.toString());
+    const json = (await response.json()) as WGApiResponse<unknown>;
+
+    if (json.status === 'error') {
+      const err = json.error!;
+
+      throw new WGApiError(err.field, err.code, err.message);
+    }
+
+    return json.data!;
+  }
+
+  private async fetchProfileWithRetry(tankId: number, profileId: string): Promise<unknown> {
+    let attempt = 0;
+    let result: unknown;
+    let done = false;
+
+    while (!done) {
+      try {
+        result = await this.fetchProfile(tankId, profileId);
+        done = true;
+      } catch (e) {
+        const isRateLimit = e instanceof WGApiError && e.message === RATE_LIMIT_ERROR;
+        if (!isRateLimit || attempt >= RATE_LIMIT_MAX_RETRIES) {
+          logger.warn({ tank_id: tankId, profileId }, 'failed to find profile');
+
+          throw e;
+        }
+
+        const backoffMs = RATE_LIMIT_BACKOFF_MS * 2 ** attempt;
+        attempt++;
+        logger.warn({ tank_id: tankId, attempt, backoffMs }, 'WG request limit hit, backing off');
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+      }
+    }
+
+    return result;
   }
 
   private async fetchVehicles(): Promise<VehiclesData> {
