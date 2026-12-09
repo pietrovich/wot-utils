@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { writeFile, access } from 'node:fs/promises';
 import { isAbsolute, join, basename, resolve } from 'node:path';
-import sharp from 'sharp';
+import sharp, { type OutputInfo } from 'sharp';
 import { getAppId, getRequestIntervalMs } from '~/lib/config.js';
 import { RequestThrottle } from '~/lib/RequestThrottle.js';
 import { WGApiError } from '~/lib/api.js';
@@ -147,7 +147,7 @@ export class WGData {
     }
   }
 
-  async getDefaultVehicleIcon(vehicle: Vehicle, size: VehicleIconSize): Promise<{ data: Buffer; info: sharp.OutputInfo } | null> {
+  async getDefaultVehicleIcon(vehicle: Vehicle, size: VehicleIconSize): Promise<{ data: Buffer; info: OutputInfo } | null> {
     const result = await this.fetchVehicleIcon(vehicle, size, false);
     if (!result.path) {
       return null;
